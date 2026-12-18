@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -28,6 +29,13 @@ def test_codex_capability_hook_resolves_git_root_from_subdirectory() -> None:
     env.pop("CLAUDE_PROJECT_DIR", None)
     env.pop("CURSOR_PROJECT_DIR", None)
     env.pop("CODEX_PROJECT_DIR", None)
+    # El hook necesita las dependencias del intérprete que corre los tests.
+    # Si es un venv externo al repo (sin .venv en la raíz), propagarlo como
+    # VIRTUAL_ENV — el equivalente shell de sys.executable. No se toca PATH:
+    # un `python` a pelo en el hook debe seguir fallando aquí.
+    _exe = Path(sys.executable)
+    if (_exe.parent.parent / "pyvenv.cfg").is_file():
+        env["VIRTUAL_ENV"] = str(_exe.parent.parent)
     hooks = json.loads((REPO_ROOT / ".codex" / "hooks.json").read_text(encoding="utf-8"))
     command = hooks["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
 

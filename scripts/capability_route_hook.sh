@@ -15,4 +15,14 @@ if [ -n "${PYTHONPATH:-}" ]; then
 else
   export PYTHONPATH="$ROOT/src"
 fi
-exec python scripts/capability_route_hook.py "$@"
+# No asumir el alias `python`: no existe en sistemas sin python-is-python3
+# (solo python3/venv). Preferir el venv del repo, luego el venv activo
+# (VIRTUAL_ENV) y por último python3 del sistema.
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PYTHON_BIN="$ROOT/.venv/bin/python"
+elif [ -n "${VIRTUAL_ENV:-}" ] && [ -x "$VIRTUAL_ENV/bin/python" ]; then
+  PYTHON_BIN="$VIRTUAL_ENV/bin/python"
+else
+  PYTHON_BIN="python3"
+fi
+exec "$PYTHON_BIN" scripts/capability_route_hook.py "$@"
