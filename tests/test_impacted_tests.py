@@ -12,6 +12,7 @@ pasado el día del fallo.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -87,7 +88,7 @@ def test_cli_prints_one_mapped_test_per_line() -> None:
     import subprocess
 
     proc = subprocess.run(
-        ["python", "-m", "atlas.engineering.impacted_tests", "docs/design/mcp_catalog.yaml"],
+        [sys.executable, "-m", "atlas.engineering.impacted_tests", "docs/design/mcp_catalog.yaml"],
         cwd=_ROOT,
         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "src"},
         capture_output=True,
@@ -105,7 +106,7 @@ def test_cli_warns_on_stderr_when_the_mapping_is_truncated() -> None:
 
     proc = subprocess.run(
         [
-            "python", "-m", "atlas.engineering.impacted_tests",
+            sys.executable, "-m", "atlas.engineering.impacted_tests",
             "--max-files", "3", "src/atlas/core/orchestrator.py",
         ],
         cwd=_ROOT,
