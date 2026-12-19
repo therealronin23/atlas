@@ -1,0 +1,36 @@
+name: Mision Core bwrap
+
+"on":
+  workflow_dispatch:
+
+jobs:
+  mision-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: 1a59325e89451f3a67c7485e4482d50942c30119
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+
+      - name: Instalar mypy y pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install mypy pytest
+
+      - name: Eco secuencia
+        run: |
+          echo "Mision Core bwrap"
+          echo "Python: $(python --version)"
+          echo "bubblewrap: $(bwrap --version)"
+          echo "mypy: $(mypy --version)"
+          echo "pytest: $(pytest --version)"
