@@ -13,7 +13,8 @@ env:
 
 jobs:
   mision-core:
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) rompe bwrap --unshare-all en loopback; 24.04 es el runner reproducible para esta revisión.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout revisión 749c791
