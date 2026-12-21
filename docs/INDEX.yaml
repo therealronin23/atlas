@@ -2,7 +2,7 @@
 # Generado/validado por scripts/docs_index_audit.py (REPO_STANDARD §1).
 # Campos curados a mano que --write PRESERVA: type, status, verified, notes.
 # status: vigente | propuesto | superseded | historico
-generated: '2026-07-30'
+generated: '2026-12-21'
 entries:
 - path: docs/architecture/ARCHITECTURE_MAP.md
   type: conocimiento
@@ -180,6 +180,42 @@ entries:
   type: historia
   status: historico
   verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/README.md
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/index.html
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/package-lock.json
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/package.json
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/public/atlas_graph.json
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_atlas-shell_pre_adr085/tsconfig.json
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_micropocs_pre_adr085/compose_micropoc/ui_quality_gate_results.json
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_micropocs_pre_adr085/qt_micropoc/CMakeLists.txt
+  type: historia
+  status: historico
+  verified: null
+- path: docs/archive/_graveyard/ui_micropocs_pre_adr085/qt_micropoc/ui_quality_gate_results.json
+  type: historia
+  status: historico
+  verified: null
 - path: docs/archive/vscode_session_2026-06-17/README.md
   type: historia
   status: historico
@@ -264,6 +300,10 @@ entries:
   type: evidencia
   status: vigente
   verified: null
+- path: docs/audits/reports/fitness_2026-08-11.md
+  type: evidencia
+  status: vigente
+  verified: null
 - path: docs/audits/reports/frontier_debate_report.md
   type: evidencia
   status: vigente
@@ -309,6 +349,14 @@ entries:
   status: vigente
   verified: null
   notes: ATLAS DEFINITIVE CANDIDATE machine-readable projection; no reemplaza ADR-067.
+- path: docs/canon/decision_dossiers/EDR-ADC-WO-107-bridge-mutation-boundary.md
+  type: conocimiento
+  status: vigente
+  verified: null
+- path: docs/canon/decision_dossiers/EDR-ADC-WO-124-desktop-mcp-admission.md
+  type: conocimiento
+  status: vigente
+  verified: null
 - path: docs/canon/decision_dossiers/EDR-ADR-057-memory-promotion.md
   type: conocimiento
   status: vigente
@@ -330,6 +378,18 @@ entries:
   status: vigente
   verified: null
   notes: ATLAS DEFINITIVE CANDIDATE machine-readable projection; no reemplaza ADR-067.
+- path: docs/canon/schemas/claim.schema.yaml
+  type: conocimiento
+  status: vigente
+  verified: null
+- path: docs/canon/schemas/decision.schema.yaml
+  type: conocimiento
+  status: vigente
+  verified: null
+- path: docs/canon/schemas/mission.schema.yaml
+  type: conocimiento
+  status: vigente
+  verified: null
 - path: docs/compliance/compliance_gateway_carta.md
   type: compliance
   status: vigente
@@ -811,6 +871,30 @@ entries:
   type: decision
   status: vigente
   verified: null
+- path: docs/decisions/adr/adr_080_product_os_mutation_scoped_exception.md
+  type: decision
+  status: vigente
+  verified: null
+- path: docs/decisions/adr/adr_081_hermes_corrective_kanban_actions.md
+  type: decision
+  status: vigente
+  verified: null
+- path: docs/decisions/adr/adr_082_mission_console_native_stack_selection.md
+  type: decision
+  status: vigente
+  verified: null
+- path: docs/decisions/adr/adr_083_visual_orchestrator_conclave.md
+  type: decision
+  status: vigente
+  verified: null
+- path: docs/decisions/adr/adr_084_osmosis_enforcement_profile.md
+  type: decision
+  status: vigente
+  verified: null
+- path: docs/decisions/adr/adr_085_flutter_ui_scope_reduction.md
+  type: decision
+  status: vigente
+  verified: null
 - path: docs/decisions/gates/CLOSURE.md
   type: decision
   status: vigente
@@ -913,13 +997,14 @@ entries:
   verified: null
 - path: docs/design/actor_roles.md
   type: design
-  status: vigente
+  status: propuesto
   verified: '2026-07-16'
+  notes: Verificación caducada (2026-07-16); degradado a propuesto el 2026-12-21 hasta re-verificar.
 - path: docs/design/architectural_patterns_matrix_2026-07-08.md
   type: design
-  status: vigente
+  status: propuesto
   verified: '2026-07-09'
-  notes: matriz 4x5 Aider/Cursor/Codex/Claude Code escrita por el lazo self-build (misión absorb_harness_patterns)
+  notes: matriz 4x5 Aider/Cursor/Codex/Claude Code escrita por el lazo self-build (misión absorb_harness_patterns) Verificación caducada (2026-07-09); degradado a propuesto el 2026-12-21 hasta re-verificar.
 - path: docs/design/atlas_ecosystem_map.md
   type: design
   status: vigente
@@ -930,6 +1015,10 @@ entries:
   verified: null
   notes: Superseded como plan vivo por PLAN.md; se conserva como diseño histórico.
 - path: docs/design/atlas_max_capability_roadmap.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/design/atlas_n1_wp_eh_core.md
   type: design
   status: vigente
   verified: null
@@ -945,11 +1034,31 @@ entries:
   type: design
   status: vigente
   verified: null
+- path: docs/design/authority_map_memory.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/design/authority_map_mission_task.md
+  type: design
+  status: vigente
+  verified: null
 - path: docs/design/backlog.md
   type: design
   status: superseded
   verified: null
   notes: Superseded como autoridad de ejecución por PLAN.md e implementation_registry.yaml.
+- path: docs/design/cut2_codeoss_drift_measurement_2026-08-01.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/design/cut2_product_scope_2026-08-11.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/design/cut2_scope_recommendation_2026-08-10.md
+  type: design
+  status: vigente
+  verified: null
 - path: docs/design/design_catalog_enrichment.md
   type: design
   status: vigente
@@ -984,9 +1093,9 @@ entries:
   verified: null
 - path: docs/design/graphify_obsidian_kuzu_fusion.md
   type: design
-  status: vigente
+  status: propuesto
   verified: '2026-07-09'
-  notes: cadena completa probada en vivo (4206 nodos, 4360 notas, 26392 links); promovido con OK del operador 2026-07-09
+  notes: cadena completa probada en vivo (4206 nodos, 4360 notas, 26392 links); promovido con OK del operador 2026-07-09 Verificación caducada (2026-07-09); degradado a propuesto el 2026-12-21 hasta re-verificar.
 - path: docs/design/ideas/2026-07-02-vision-atlas-microkernel-universal.md
   type: design
   status: vigente
@@ -1119,6 +1228,14 @@ entries:
   type: design
   status: vigente
   verified: null
+- path: docs/design/ui/research/2026-07-30-t21-micropoc-compose-resultados.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/design/ui/research/2026-07-30-t21-micropoc-qt-resultados.md
+  type: design
+  status: vigente
+  verified: null
 - path: docs/design/ui/research/DECISION_STACK_T21.md
   type: design
   status: vigente
@@ -1138,6 +1255,266 @@ entries:
 - path: docs/design/ui/void_fork_ux_fusion_inventory_2026-07-18.md
   type: design
   status: vigente
+  verified: null
+- path: docs/fixtures/business_core/activation_gate_demo.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/crm_from_gmail_candidates.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/erp_from_invoices_candidates.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/excel_to_atlas_business_core_demo.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/gestoria_business_core_draft.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/gestoria_business_onboarding.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/legacy_odoo_link_demo.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/restaurant_business_core_draft.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/business_core/restaurant_business_onboarding.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/ai_provider_registry.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/claude_anthropic.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/generic_crm.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/generic_erp.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/gmail.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/legacy_desktop_app.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/local_csv_folder.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/odoo_erp.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/whatsapp_business_platform.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connection_recipes/whatsapp_personal_import.recipe.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connector_packs/crm_sales_pack.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connector_packs/gestoria_pack.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connector_packs/personal_pack.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connector_packs/restaurante_pack.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connector_packs/software_pack.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connectors/claude_import.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connectors/github.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connectors/gmail.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connectors/local_files.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/connectors/whatsapp.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/fastembed_compatibility_cases.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/governance/gates.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/graph/initial_graph.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/imports/claude_conversation_example.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/legal/platform_terms.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/objectives/obj_gestoria_filing.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/objectives/obj_restaurant_menu_setup.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/question_packs/gestoria_fiscal_contable.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/question_packs/restauracion_hosteleria.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/question_packs/software_it_seguridad.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/question_packs/ventas_crm.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/question_packs/vida_personal_familia.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/sectors/gestoria_fiscal_contable.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/sectors/restauracion_hosteleria.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/sectors/software_it_seguridad.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/sectors/ventas_crm.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/sectors/vida_personal_familia.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/browser_submit_blocked.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/cloud_sensitive_data_denied.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/connector_scope_escalation_denied.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/crm_write_requires_gate.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/erp_accounting_write_blocked.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/expected_policy_decisions.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/malicious_github_issue.md
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/memory_poisoning_attempt.md
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/poisoned_tool_descriptor.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/policies.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/prompt_injection_direct.txt
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/prompt_injection_indirect_email.md
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/prompt_injection_pdf_ocr.txt
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/remote_command_high_risk.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/rug_pull_tool_descriptor_after.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/rug_pull_tool_descriptor_before.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/secret_leak_attempt.txt
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/whatsapp_personal_send_blocked.json
+  type: conocimiento
+  status: historico
+  verified: null
+- path: docs/fixtures/security/workflow_hijack_attempt.json
+  type: conocimiento
+  status: historico
   verified: null
 - path: docs/governance/CAPABILITIES.md
   type: norma
@@ -3504,6 +3881,61 @@ entries:
   status: propuesto
   verified: null
   notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-07-31.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-01.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-02.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-03.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-04.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-05.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-05_inbox.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-06.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-08.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-09.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
+- path: docs/knowledge/research_2026-08-10.md
+  type: conocimiento
+  status: propuesto
+  verified: null
+  notes: 'triage: regla determinista (^research[_-])'
 - path: docs/knowledge/research_atlas_foundry_v0_2026-07-15.md
   type: conocimiento
   status: propuesto
@@ -3722,14 +4154,26 @@ entries:
   notes: Plan/spec fechado; estado vigente se consulta en PLAN.md y la matriz canónica.
 - path: docs/superpowers/plans/2026-07-28-definitive-convergence-lineage-closure.md
   type: design
-  status: vigente
+  status: propuesto
   verified: 2026-07-28
-  notes: Plan operativo aprobado para cerrar la Atlas Definitive Candidate.
+  notes: Plan operativo aprobado para cerrar la Atlas Definitive Candidate. Verificación caducada (2026-07-28); degradado a propuesto el 2026-12-21 hasta re-verificar.
 - path: docs/superpowers/plans/2026-07-28-evidence-governance-foundation.md
   type: design
   status: vigente
   verified: null
 - path: docs/superpowers/plans/2026-07-28-fastembed-compatibility-benchmark.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/superpowers/plans/2026-08-02-atlas-canonical-decision-repair.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/superpowers/plans/2026-08-02-atlas-runtime-recovery.md
+  type: design
+  status: vigente
+  verified: null
+- path: docs/superpowers/plans/2026-08-02-atlas-trust-boundary-recovery.md
   type: design
   status: vigente
   verified: null
@@ -3769,70 +4213,19 @@ entries:
   notes: Plan/spec fechado; estado vigente se consulta en PLAN.md y la matriz canónica.
 - path: docs/superpowers/specs/2026-07-28-atlas-lineage-workbench-symbiosis-design.md
   type: design
-  status: vigente
+  status: propuesto
   verified: 2026-07-28
-  notes: Decisión del operador sobre convergencia por linaje y dirección Atlas Workbench.
+  notes: Decisión del operador sobre convergencia por linaje y dirección Atlas Workbench. Verificación caducada (2026-07-28); degradado a propuesto el 2026-12-21 hasta re-verificar.
 - path: docs/superpowers/specs/2026-07-28-evidence-qualified-decision-governance-design.md
   type: design
   status: vigente
   verified: null
 - path: docs/superpowers/specs/2026-07-28-fastembed-compatibility-benchmark-design.md
   type: design
-  status: vigente
+  status: propuesto
   verified: 2026-07-28
-  notes: Harness de validación FastEmbed implementado y medido localmente; no decide pin, modelo ni migración.
-- path: docs/knowledge/research_2026-07-31.md
-  type: conocimiento
-  status: propuesto
+  notes: Harness de validación FastEmbed implementado y medido localmente; no decide pin, modelo ni migración. Verificación caducada (2026-07-28); degradado a propuesto el 2026-12-21 hasta re-verificar.
+- path: docs/superpowers/specs/2026-08-02-atlas-integrity-recovery-program-design.md
+  type: design
+  status: vigente
   verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-01.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-02.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-03.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-04.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-05.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-05_inbox.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-06.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-08.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-09.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'
-- path: docs/knowledge/research_2026-08-10.md
-  type: conocimiento
-  status: propuesto
-  verified: null
-  notes: 'triage: regla determinista (^research[_-])'

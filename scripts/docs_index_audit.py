@@ -84,7 +84,7 @@ def _infer_type(rel: Path) -> str:
 def _infer_status(rel: Path) -> str:
     if not rel.parts:
         return "vigente"
-    if rel.parts[0] == "archive":
+    if rel.parts[0] in ("archive", "fixtures"):
         return "historico"
     # docs/handoff = packs de sucesión: snapshots congelados (historia), SALVO
     # el pack vivo GENERATED, que se regenera con `atlas handoff` y lleva su
@@ -132,14 +132,28 @@ def write_index(docs_dir: Path | None = None) -> int:
             status = inferred_status
         else:
             status = prev_status if prev_status is not None else inferred_status
+        notes = prev.get("notes")
+        verified = prev.get("verified")
+        if status == "vigente" and verified is not None:
+            try:
+                expired = (date.today() - date.fromisoformat(str(verified))).days > VERIFY_MAX_DAYS
+            except ValueError:
+                expired = True
+            if expired:
+                # Honest degradation: an expired verification cannot keep
+                # claiming current status. Preserve the old date and say why;
+                # re-verifying the document is what restores "vigente".
+                status = "propuesto"
+                note = f"Verificación caducada ({verified}); degradado a propuesto el {date.today().isoformat()} hasta re-verificar."
+                notes = f"{notes} {note}" if notes else note
         entry = {
             "path": key,
             "type": prev.get("type", _infer_type(rel.relative_to("docs"))),
             "status": status,
-            "verified": prev.get("verified"),
+            "verified": verified,
         }
-        if prev.get("notes"):
-            entry["notes"] = prev["notes"]
+        if notes:
+            entry["notes"] = notes
         entries.append(entry)
     payload = {
         "generated": date.today().isoformat(),
