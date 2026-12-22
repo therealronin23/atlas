@@ -1830,10 +1830,10 @@ def test_redteam_tools_are_declared_as_conflicting_isolated_extras() -> None:
 
     assert "redteam" not in extras
     assert extras["redteam-garak"] == [
-        "garak>=0.15,<0.16",
+        "garak>=0.16,<0.19",
         "torch>=2.6",
     ]
-    assert extras["redteam-pyrit"] == ["pyrit>=0.14,<0.15"]
+    assert extras["redteam-pyrit"] == ["pyrit>=0.15,<0.16"]
     assert [
         {"extra": "redteam-garak"},
         {"extra": "redteam-pyrit"},
