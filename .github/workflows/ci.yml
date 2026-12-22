@@ -49,25 +49,39 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - name: Check whether the Atlas shell is present
+        id: shell
+        working-directory: .
+        shell: bash
+        run: |
+          if [ -f ui/atlas-shell/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.shell.outputs.present == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: ui/atlas-shell/.node-version
           cache: npm
           cache-dependency-path: ui/atlas-shell/package-lock.json
 
       - name: Install the exact UI dependency graph
+        if: steps.shell.outputs.present == 'true'
         run: npm ci --engine-strict
 
       - name: Reject high or critical npm advisories
+        if: steps.shell.outputs.present == 'true'
         run: npm audit --audit-level=high
 
       - name: Type-check and build the shell
+        if: steps.shell.outputs.present == 'true'
         run: npm run build
 
   test-and-types:
     name: Python ${{ matrix.python-version }} core
     needs: lock
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -154,7 +168,7 @@ jobs:
   browser:
     name: Computer-use (Playwright)
     needs: lock
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
