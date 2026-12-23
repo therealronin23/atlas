@@ -101,8 +101,7 @@ def build_mcp_bwrap_argv(
         "--bind",
         str(work_dir),
         work_in_jail,
-        "--proc",
-        "/proc",
+        # Sin /proc (L-18, 2026-12-23): ningún consumidor lo lee en la jaula.
         "--dev",
         "/dev",
         "--die-with-parent",

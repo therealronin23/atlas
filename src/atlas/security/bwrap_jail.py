@@ -301,7 +301,9 @@ def build_bwrap_argv(
     - uid/gid mapeados a 65534 (nobody) dentro del namespace de usuario.
     - Rootfs MÍNIMO: solo /usr (+ symlinks para /bin /lib /lib64 /sbin),
       /etc/ssl (certs SSL para Python), enlaces de sistema opcionales bajo
-      /etc/alternatives, /tmp efímero, /proc y /dev mínimos.
+      /etc/alternatives, /tmp efímero y /dev mínimo. Sin /proc (L-18,
+      2026-12-23): ningún consumidor de producción lo lee en la jaula y
+      montarlo filtraba los pids del namespace.
       NO se monta $HOME ni / completo → los secretos del host (~/.ssh, .env,
       .aws) son inaccesibles dentro del jail.
     - script_path bind-mounted read-only en /tmp/atlas_script.py.
@@ -335,8 +337,7 @@ def build_bwrap_argv(
         "--ro-bind-try", "/etc/alternatives", "/etc/alternatives",
         # /tmp efímero y acotado (vacío — el script se añade a continuación)
         "--size", str(tmpfs_bytes), "--tmpfs", "/tmp",
-        # /proc y /dev mínimos (Python los necesita)
-        "--proc", "/proc",
+        # /dev mínimo; sin /proc (L-18): ver docstring.
         "--dev", "/dev",
         # Script read-only dentro del jail
         "--ro-bind", script_path, script_in_jail,
@@ -363,7 +364,7 @@ def _mount_parent_argv(destinations: Sequence[Path]) -> list[str]:
     base_dirs = {
         Path("/usr"), Path("/bin"), Path("/lib"), Path("/lib64"),
         Path("/sbin"), Path("/etc"), Path("/etc/ssl"), Path("/tmp"),
-        Path("/proc"), Path("/dev"),
+        Path("/dev"),  # sin /proc (L-18): un destino bajo /proc crea su padre vacío
     }
     parents: set[Path] = set()
     for destination in destinations:
@@ -437,7 +438,7 @@ def build_command_bwrap_argv(
         "--ro-bind", "/etc/ssl", "/etc/ssl",
         "--ro-bind-try", "/etc/alternatives", "/etc/alternatives",
         "--size", str(tmpfs_bytes), "--tmpfs", "/tmp",
-        "--proc", "/proc",
+        # Sin /proc (L-18, 2026-12-23): ningún consumidor lo lee en la jaula.
         "--dev", "/dev",
         *_mount_parent_argv(destinations),
         "--bind" if working_dir_writable else "--ro-bind", str(cwd), str(cwd),
