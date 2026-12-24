@@ -1,0 +1,85 @@
+name: Mision Core bwrap
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: ".:src"
+  ATLAS_MEMORY_VECTOR: "0"
+  ATLAS_PENDING_HMAC_KEY: "ci-test-pending-hmac"
+
+jobs:
+  mision-core:
+    # ubuntu-latest (26.04) rompe bwrap --unshare-all en loopback; 24.04 es el runner reproducible para esta revisión.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout revisión 749c791
+        uses: actions/checkout@v4
+        with:
+          ref: 749c791d78302ac8b5af937c94657309cccfbf3f
+          persist-credentials: false
+
+      - name: Verificar revisión exacta
+        run: |
+          test "$(git rev-parse HEAD)" = "749c791d78302ac8b5af937c94657309cccfbf3f"
+          git rev-parse HEAD
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apparmor bubblewrap
+          sudo apparmor_parser -r /dev/stdin <<'APPARMOR'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile atlas-ci-bwrap /usr/bin/bwrap flags=(default_allow) {
+            userns,
+          }
+          APPARMOR
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = "1"
+          bwrap --version
+          bwrap --unshare-all --ro-bind / / /bin/true
+
+      - name: Instalar mypy y pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install mypy pytest
+          mypy --version
+          pytest --version
+
+      - name: Instalar dependencias bloqueadas del repo
+        run: |
+          python -m pip install "uv==0.11.21"
+          uv sync --frozen --extra dev --extra mcp --extra acp --extra embeddings --python "3.12"
+          uv run --frozen mypy --version
+          uv run --frozen pytest --version
+
+      # Sin docs_index_audit --strict: en una revisión antigua marca docs stale
+      # por fecha (>90 días), ajeno a la validación mypy+pytest de la misión.
+      - name: Validación canon
+        run: uv run --frozen python scripts/check_canon.py
+
+      # Limitación literal: en la revisión 749c791 no se encontró una definición
+      # ejecutable de la secuencia misión marcador 0-1-1 en el runbook del repo,
+      # así que no se simula con echo; se ejecutan los tests reales siguientes.
+      - name: Tests GoldenRoute y acceptance
+        run: uv run --frozen pytest tests/test_golden_route.py tests/test_golden_route_soul_review.py tests/test_golden_route_wiring.py tests/acceptance -q --tb=line -m "not computer_use"
+
+      - name: Pytest completo
+        run: uv run --frozen pytest tests/ -q --tb=line -m "not computer_use"
+
+      - name: Resincronizar dependencias para mypy
+        run: uv sync --frozen --extra dev --extra mcp --extra acp --extra embeddings --extra media-gen --python "3.12"
+
+      - name: Mypy
+        env:
+          MYPYPATH: src
+        run: uv run --frozen mypy src/atlas/
