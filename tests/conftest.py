@@ -10,7 +10,6 @@ sigue activa como segunda barrera.
 from __future__ import annotations
 
 import ipaddress
-import os
 import socket
 from typing import Generator
 
@@ -105,8 +104,8 @@ _MAINTENANCE_TICK_FLAG_KEYS = (
     # olvidarlo es exactamente el fallo cometido con los tres de arriba.
     "ATLAS_ENGINEERING_REVIEW",
 )
-_CANDIDATE_VALIDATION_ENV = "ATLAS_CANDIDATE_VALIDATION"
 _OFFLINE_TEST_PUBLIC_IP = "93.184.216.34"
+_OFFLINE_TEST_PUBLIC_IP6 = "2606:4700:4700::1111"
 
 
 @pytest.fixture(autouse=True)
@@ -207,35 +206,86 @@ def _reset_default_providers_state() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _candidate_validation_uses_deterministic_dns(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep injected-fetch tests deterministic in the networkless candidate jail.
+def _tests_use_deterministic_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep injected-fetch tests deterministic regardless of runner DNS.
 
-    ``SSRFBridge`` deliberately fails closed when DNS is absent. Candidate
-    validation deliberately has no network, yet most unit tests inject their
-    fetcher and intend to exercise parsing or policy after that gate. Supply a
-    public fixture address only in the runner's explicit test profile; real
-    egress remains impossible in Bwrap and tests that patch DNS themselves
-    still take precedence.
+    ``SSRFBridge`` deliberately fails closed on private/reserved resolutions.
+    Most unit tests inject their fetcher and intend to exercise parsing or
+    policy after that gate, so the gate must not depend on what the host
+    resolver happens to return: CI runners resolved ``api.github.com`` to
+    127.0.0.2 and fake-IP resolvers answer in 198.18.0.0/15, both of which
+    the bridge correctly blocks (21 core failures on PR #52/#53, 2026-12-24).
+    Supply a public fixture address for non-local hostnames in every test
+    run, not only in the candidate jail. IP literals, ``*.local`` and the
+    empty host keep real resolution; ``localhost`` (any case, trailing
+    dot) and ``*.localhost`` resolve to the loopback fixture address,
+    because fake-IP resolvers answer even ``localhost.`` outside loopback;
+    ``*.invalid`` raises ``gaierror`` so tests that
+    assert DNS failure (e.g. ``test_dns_failure_failclosed_not_a_crash``)
+    keep failing closed deterministically instead of egressing to the
+    fixture address. Tests that patch DNS themselves still take
+    precedence. Production SSRF checks are unchanged.
     """
-    if os.environ.get(_CANDIDATE_VALIDATION_ENV) != "1":
-        return
-
     real_getaddrinfo = socket.getaddrinfo
 
     def _fixture_getaddrinfo(host: object, port: object, *args: object, **kwargs: object):
-        if isinstance(host, str):
+        name: str | None = None
+        if isinstance(host, bytes):
             try:
-                ipaddress.ip_address(host)
-            except ValueError:
+                name = host.decode("ascii")
+            except UnicodeDecodeError:
+                name = None
+        elif isinstance(host, str):
+            name = host
+        if name is not None:
+            normalized = name.rstrip(".").lower()
+            if normalized == "invalid" or normalized.endswith(".invalid"):
+                raise socket.gaierror(-2, f"Name or service not known: {name}")
+            if normalized == "localhost" or normalized.endswith(".localhost"):
+                port_num = port if isinstance(port, int) else 0
                 return [
                     (
                         socket.AF_INET,
                         socket.SOCK_STREAM,
                         socket.IPPROTO_TCP,
                         "",
-                        (_OFFLINE_TEST_PUBLIC_IP, int(port) if isinstance(port, int) else 0),
+                        ("127.0.0.1", port_num),
                     )
                 ]
+            local = normalized == "" or normalized.endswith(".local")
+            if not local:
+                try:
+                    ipaddress.ip_address(normalized)
+                except ValueError:
+                    if isinstance(port, int):
+                        port_num = port
+                    elif isinstance(port, str):
+                        try:
+                            port_num = socket.getservbyname(port)
+                        except OSError:
+                            return real_getaddrinfo(host, port, *args, **kwargs)
+                    else:
+                        port_num = 0
+                    family = args[0] if args else kwargs.get("family", 0)
+                    if family == socket.AF_INET6:
+                        return [
+                            (
+                                socket.AF_INET6,
+                                socket.SOCK_STREAM,
+                                socket.IPPROTO_TCP,
+                                "",
+                                (_OFFLINE_TEST_PUBLIC_IP6, port_num, 0, 0),
+                            )
+                        ]
+                    return [
+                        (
+                            socket.AF_INET,
+                            socket.SOCK_STREAM,
+                            socket.IPPROTO_TCP,
+                            "",
+                            (_OFFLINE_TEST_PUBLIC_IP, port_num),
+                        )
+                    ]
         return real_getaddrinfo(host, port, *args, **kwargs)
 
     monkeypatch.setattr(socket, "getaddrinfo", _fixture_getaddrinfo)
