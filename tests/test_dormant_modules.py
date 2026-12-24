@@ -32,6 +32,12 @@ def _mod(repo: Path, rel: str, body: str = "") -> None:
     path.write_text(body, encoding="utf-8")
 
 
+def _root(repo: Path, module: str) -> None:
+    """Raíz de producción (``cli``) que importa ``module``: sin raíz, un
+    import entre módulos dormidos no cablea nada (alcanzabilidad, 2026-12-18)."""
+    _mod(repo, "src/atlas/cli.py", f"import {module}\n")
+
+
 class TestTextMentionIsNotAnImport:
     """EL caso que motivó todo esto: mención textual ≠ importador."""
 
@@ -67,30 +73,35 @@ class TestRealImportsAreDetected:
     def test_from_package_import_module(self, tmp_path: Path) -> None:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/core/user.py", "from atlas.engineering import review\n")
+        _root(tmp_path, "atlas.core.user")
 
         assert "src/atlas/engineering/review.py" not in dormant_modules(tmp_path)
 
     def test_from_module_import_name(self, tmp_path: Path) -> None:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/core/user.py", "from atlas.engineering.review import VALUE\n")
+        _root(tmp_path, "atlas.core.user")
 
         assert "src/atlas/engineering/review.py" not in dormant_modules(tmp_path)
 
     def test_plain_dotted_import(self, tmp_path: Path) -> None:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/core/user.py", "import atlas.engineering.review\n")
+        _root(tmp_path, "atlas.core.user")
 
         assert "src/atlas/engineering/review.py" not in dormant_modules(tmp_path)
 
     def test_relative_import_from_sibling(self, tmp_path: Path) -> None:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/engineering/other.py", "from .review import VALUE\n")
+        _root(tmp_path, "atlas.engineering.other")
 
         assert "src/atlas/engineering/review.py" not in dormant_modules(tmp_path)
 
     def test_relative_import_from_parent_package(self, tmp_path: Path) -> None:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/engineering/deep/inner.py", "from ..review import VALUE\n")
+        _root(tmp_path, "atlas.engineering.deep.inner")
 
         assert "src/atlas/engineering/review.py" not in dormant_modules(tmp_path)
 
@@ -104,6 +115,7 @@ class TestRealImportsAreDetected:
             "src/atlas/core/orchestrator.py",
             "def enable() -> None:\n    from atlas.immunity.live_loop import VALUE\n",
         )
+        _root(tmp_path, "atlas.core.orchestrator")
 
         assert "src/atlas/immunity/live_loop.py" not in dormant_modules(tmp_path)
 
@@ -148,6 +160,7 @@ class TestDynamicDispatchByModuleName:
             "src/atlas/mcp/manifest.py",
             'ROOTS = [("atlas-operating", "atlas.mcp.operating_server")]\n',
         )
+        _root(tmp_path, "atlas.mcp.manifest")
 
         assert "src/atlas/mcp/operating_server.py" not in dormant_modules(tmp_path)
 
@@ -220,6 +233,7 @@ class TestFailHonest:
         _mod(tmp_path, "src/atlas/engineering/review.py", "VALUE = 1\n")
         _mod(tmp_path, "src/atlas/core/broken.py", "def (((: this is not python\n")
         _mod(tmp_path, "src/atlas/core/user.py", "from atlas.engineering import review\n")
+        _root(tmp_path, "atlas.core.user")
 
         reported = dormant_modules(tmp_path)
 
@@ -228,3 +242,91 @@ class TestFailHonest:
 
     def test_missing_src_tree_returns_empty_instead_of_raising(self, tmp_path: Path) -> None:
         assert dormant_modules(tmp_path) == []
+
+
+class TestReachabilityNotJustImporterCount:
+    """2026-12-18: un paquete que nadie importa se auto-cableaba en
+    apariencia — su ``__init__`` re-exporta los submódulos y los hermanos se
+    importan entre sí, así que el conteo de importadores callaba. Pasaba de
+    verdad con ``acceptance/`` y ``tools/browser_use/``: testeados, cero
+    callers externos, invisibles para el radar."""
+
+    def test_package_reexport_without_external_caller_is_dormant(
+        self, tmp_path: Path
+    ) -> None:
+        _mod(tmp_path, "src/atlas/acceptance/core.py", "VALUE = 1\n")
+        _mod(
+            tmp_path,
+            "src/atlas/acceptance/__init__.py",
+            "from atlas.acceptance.core import VALUE\n",
+        )
+        _root(tmp_path, "atlas.core.user")
+        _mod(tmp_path, "src/atlas/core/user.py", "X = 1\n")
+
+        assert "src/atlas/acceptance/core.py" in dormant_modules(tmp_path)
+
+    def test_sibling_imports_inside_unimported_package_are_dormant(
+        self, tmp_path: Path
+    ) -> None:
+        _mod(tmp_path, "src/atlas/tools/browser_use/action.py", "VALUE = 1\n")
+        _mod(
+            tmp_path,
+            "src/atlas/tools/browser_use/planner.py",
+            "from atlas.tools.browser_use.action import VALUE\n",
+        )
+        _mod(
+            tmp_path,
+            "src/atlas/tools/browser_use/__init__.py",
+            "from atlas.tools.browser_use.planner import VALUE\n",
+        )
+
+        reported = dormant_modules(tmp_path)
+        assert "src/atlas/tools/browser_use/action.py" in reported
+        assert "src/atlas/tools/browser_use/planner.py" in reported
+
+    def test_package_imported_from_production_wakes_its_reexports(
+        self, tmp_path: Path
+    ) -> None:
+        # Importar el paquete ejecuta su __init__: los re-exports SÍ viven.
+        _mod(tmp_path, "src/atlas/security/behavioral.py", "VALUE = 1\n")
+        _mod(
+            tmp_path,
+            "src/atlas/security/__init__.py",
+            "from atlas.security.behavioral import VALUE\n",
+        )
+        _mod(
+            tmp_path,
+            "src/atlas/core/user.py",
+            "from atlas.security.other import X\n",
+        )
+        _mod(tmp_path, "src/atlas/security/other.py", "X = 1\n")
+        _root(tmp_path, "atlas.core.user")
+
+        assert "src/atlas/security/behavioral.py" not in dormant_modules(tmp_path)
+
+    def test_systemd_service_dash_m_in_scripts_is_a_root(
+        self, tmp_path: Path
+    ) -> None:
+        # atlas-watchdog.service: `python -m atlas.runtime.watchdog`.
+        _mod(tmp_path, "src/atlas/runtime/watchdog.py", "VALUE = 1\n")
+        _mod(
+            tmp_path,
+            "scripts/atlas-watchdog.service",
+            "ExecStart=/usr/bin/python -m atlas.runtime.watchdog\n",
+        )
+
+        assert "src/atlas/runtime/watchdog.py" not in dormant_modules(tmp_path)
+
+    def test_root_package_init_imports_are_reachable(self, tmp_path: Path) -> None:
+        # `atlas/__init__.py` importa atlas.version; cualquier import de un
+        # submódulo ejecuta ese __init__, así que version vive.
+        _mod(tmp_path, "src/atlas/version.py", "__version__ = '0'\n")
+        _mod(
+            tmp_path,
+            "src/atlas/__init__.py",
+            "from atlas.version import __version__\n",
+        )
+        _mod(tmp_path, "src/atlas/core/user.py", "X = 1\n")
+        _root(tmp_path, "atlas.core.user")
+
+        assert "src/atlas/version.py" not in dormant_modules(tmp_path)
