@@ -107,17 +107,20 @@ def test_extra_env_llega_pero_no_arrastra_lo_demas(
 
 
 def test_el_jail_no_ve_los_procesos_del_host(jail: BwrapJail) -> None:
-    """Con el namespace de PIDs, `/proc` sólo enseña lo de dentro. El host tiene
-    cientos de procesos; aquí deben verse unos pocos."""
+    """Sin /proc en la jaula (L-18, 2026-12-23): no hay procfs que enumerar.
+
+    Antes se contaban los pids visibles en /proc (<10 con el namespace de
+    PIDs). Al retirar el montaje --proc, la propiedad es más fuerte y se
+    comprueba como ausencia: /proc no existe o está vacío, así que ningún
+    pid —ni del host ni del namespace— es enumerable desde dentro."""
     resultado = jail.run(
         "import os\n"
-        "pids = [d for d in os.listdir('/proc') if d.isdigit()]\n"
-        "print(len(pids))\n"
+        "print(sorted(os.listdir('/proc')) if os.path.isdir('/proc') else 'AUSENTE')\n"
     )
 
     assert resultado.success, resultado.stderr
-    assert int(resultado.stdout.strip()) < 10, (
-        f"el jail ve {resultado.stdout.strip()} procesos: el namespace de PIDs no aisló"
+    assert resultado.stdout.strip() in ("AUSENTE", "[]"), (
+        f"/proc presente en la jaula con contenido: {resultado.stdout.strip()}"
     )
 
 
@@ -313,11 +316,19 @@ def test_un_uso_normal_de_tmp_sigue_cabiendo(jail: BwrapJail) -> None:
 
 def test_no_new_privs_esta_activo(jail: BwrapJail) -> None:
     """`prctl(PR_SET_NO_NEW_PRIVS)` es lo que impide que un binario setuid dentro
-    del jail escale. El wrapper también se traga su fallo en silencio; aquí se
-    lee del propio `/proc/self/status`, que es la fuente del kernel."""
+    del jail escale. El wrapper también se traga su fallo en silencio.
+
+    Sin /proc en la jaula (L-18, 2026-12-23) ya no se lee de
+    `/proc/self/status`: se pregunta al kernel con
+    `prctl(PR_GET_NO_NEW_PRIVS=39)` vía ctypes, y de paso se fija la
+    ausencia de procfs que antes era la fuente."""
     resultado = jail.run(
-        "print([l for l in open('/proc/self/status') if l.startswith('NoNewPrivs')])"
+        "import ctypes, os\n"
+        "libc = ctypes.CDLL(None, use_errno=True)\n"
+        "print('proc', os.path.isdir('/proc') and bool(os.listdir('/proc')))\n"
+        "print('nnp', libc.prctl(39, 0, 0, 0, 0))\n"
     )
 
     assert resultado.success, resultado.stderr
-    assert "NoNewPrivs:\\t1" in resultado.stdout.replace("\\\\t", "\\t"), resultado.stdout
+    assert "proc False" in resultado.stdout, resultado.stdout
+    assert "nnp 1" in resultado.stdout, resultado.stdout
