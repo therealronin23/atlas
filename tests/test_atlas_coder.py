@@ -5,6 +5,7 @@ Tests para AtlasCoder — todo mockeado, sin red ni InferenceHub real.
 from __future__ import annotations
 
 import ast
+import sys
 from unittest.mock import MagicMock
 
 import pytest
@@ -448,7 +449,7 @@ class TestInstitutionalContext:
         coder.code(
             task="tarea test",
             context_files=["foo.py"],
-            test_cmd=["python", "-c", "exit(0)"],
+            test_cmd=[sys.executable, "-c", "exit(0)"],
             max_iterations=1,
             institutional_context_files=["custom.md"],
         )
