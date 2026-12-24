@@ -92,7 +92,12 @@ def _load_output_schema() -> dict[str, Any] | None:
     schema_path = root / manifest["output_schema_ref"]
     if not schema_path.is_file():
         return None
-    _output_schema_cache = json.loads(schema_path.read_text(encoding="utf-8"))
+    parsed: Any = json.loads(schema_path.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        # Schema corrupto/no-objeto: mismo fail-open que schema ausente —
+        # la validación es defensa en profundidad, no debe romper la ruta.
+        return None
+    _output_schema_cache = parsed
     return _output_schema_cache
 
 
