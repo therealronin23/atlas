@@ -106,6 +106,20 @@ _MAINTENANCE_TICK_FLAG_KEYS = (
 )
 _OFFLINE_TEST_PUBLIC_IP = "93.184.216.34"
 _OFFLINE_TEST_PUBLIC_IP6 = "2606:4700:4700::1111"
+# Solo estos hosts reciben DNS determinista: son los que los tests con
+# fetcher inyectado ejercitan tras el gate SSRF. Todo lo demás conserva
+# resolución real: una fixture global rompió la descarga real del modelo
+# FastEmbed en CI (6 ConnectTimeout, PR #54, SYNC-D28).
+_DETERMINISTIC_DNS_HOSTS = frozenset({
+    "api.github.com",
+    "hn.algolia.com",
+    "export.arxiv.org",
+    "raw.githubusercontent.com",
+    "registry.npmjs.org",
+    "api.apis.guru",
+    "example.com",
+    "example.org",
+})
 
 
 @pytest.fixture(autouse=True)
@@ -215,8 +229,11 @@ def _tests_use_deterministic_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     resolver happens to return: CI runners resolved ``api.github.com`` to
     127.0.0.2 and fake-IP resolvers answer in 198.18.0.0/15, both of which
     the bridge correctly blocks (21 core failures on PR #52/#53, 2026-12-24).
-    Supply a public fixture address for non-local hostnames in every test
-    run, not only in the candidate jail. IP literals, ``*.local`` and the
+    Supply a public fixture address only for the allowlisted hosts that
+    injected-fetch tests exercise (``_DETERMINISTIC_DNS_HOSTS`` and
+    ``*.example``); every other hostname keeps real resolution, because a
+    global fixture broke FastEmbed's real model download in CI
+    (SYNC-D28). IP literals, ``*.local`` and the
     empty host keep real resolution; ``localhost`` (any case, trailing
     dot) and ``*.localhost`` resolve to the loopback fixture address,
     because fake-IP resolvers answer even ``localhost.`` outside loopback;
@@ -253,7 +270,11 @@ def _tests_use_deterministic_dns(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                 ]
             local = normalized == "" or normalized.endswith(".local")
-            if not local:
+            deterministic = (
+                normalized in _DETERMINISTIC_DNS_HOSTS
+                or normalized.endswith(".example")
+            )
+            if not local and deterministic:
                 try:
                     ipaddress.ip_address(normalized)
                 except ValueError:
