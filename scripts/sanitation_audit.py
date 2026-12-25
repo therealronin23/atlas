@@ -8,9 +8,10 @@ un Gate, o mensual):
     python3 scripts/sanitation_audit.py
 
 Comprueba:
-  1. VAPOR DE SISTEMA — módulos src/atlas con 0 importadores no-test (excluye
-     entrypoints). Candidatos a "cablear o cuarentena" (regla wire-before-claim).
-  2. MÓDULOS CLASIFICADOS — módulos con 0 importadores estáticos pero dueño
+  1. VAPOR DE SISTEMA — módulos src/atlas no alcanzables desde entrypoints/
+     scripts/comandos (tests no cuentan). Candidatos a "cablear o cuarentena"
+     (regla wire-before-claim).
+  2. MÓDULOS CLASIFICADOS — módulos no alcanzables pero con dueño
      explícito: subprocess, componente inyectable, utilidad standalone o PARK.
   3. CUARENTENA VENCIDA — carpetas en docs/archive/_graveyard/ más viejas que el
      grace; candidatas a `git rm` si nadie las rescató.
@@ -57,6 +58,18 @@ _CLASSIFIED_ZERO_IMPORTERS = {
     "src/atlas/business/legacy.py": "PARK Business Core Fase 15 (LegacyLinkLayer); draft-first, sin flujo real que lo consuma todavia",
     "src/atlas/events/core_bridge.py": "PARK ADR-058 (CoreEventBridge proyecta EventBus->OsEvent canon); nada vivo lo suscribe hoy, Mission Layer/Radar leen el bus real directamente",
     "src/atlas/security/node_identity.py": "KEEP by design (backlog t6-node-identity-module, done): standalone crypto module, sin segundo nodo real (Hermes VPS de baja) que lo consuma todavia -- documentado explicitamente como standalone en el propio item",
+    # 2026-12-18 (auditoría de huérfanos): el detector pasó a alcanzabilidad
+    # y estos 8 salieron a la luz — antes el re-export en su __init__ y los
+    # imports entre hermanos los hacían parecer cableados. PARK con dueño:
+    # cablearlos es decisión de producto/riesgo de Tomás, no mecánica.
+    "src/atlas/acceptance/aggregation.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/acceptance/anti_self.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/acceptance/core.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/acceptance/failure.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/acceptance/identity.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/acceptance/receipts.py": "PARK primitivas N+1 testeadas sin caller; cablear exige decidir contratos reales y persistencia de receipts",
+    "src/atlas/tools/browser_use/browser_action.py": "PARK planner de navegador testeado sin caller; espejo de computer_use, falta decidir gate/aprobacion (superficie de riesgo)",
+    "src/atlas/tools/browser_use/browser_planner.py": "PARK planner de navegador testeado sin caller; espejo de computer_use, falta decidir gate/aprobacion (superficie de riesgo)",
 }
 
 
@@ -222,9 +235,9 @@ def main() -> int:
         print(f"HEAD: {rev}")
     except Exception:
         pass
-    _section("Vapor de sistema (0 importadores no-test → cablear o cuarentena)",
+    _section("Vapor de sistema (no alcanzable desde producción → cablear o cuarentena)",
              vapor_audit(), "ningún módulo huérfano")
-    _section("Módulos 0-importer clasificados", classified_zero_importers(),
+    _section("Módulos no alcanzables clasificados (PARK/KEEP con dueño)", classified_zero_importers(),
              "ningún módulo clasificado")
     _section(f"Cuarentena (grace {GRACE_DAYS}d)", graveyard_overdue(), "graveyard vacío")
     _section("Carpetas vacías", empty_dirs(), "ninguna")

@@ -18,7 +18,12 @@ dependencies = [
     # viejo ya PERMITÍA 50.0.0 — el CVE seguía abierto porque nadie subió la
     # versión instalada, no porque la restricción lo impidiera.
     "cryptography>=50.0.0",
-    "litellm>=1.96.0",
+    # Suelo de seguridad 2026-12-22: un suelo menor no garantiza versión
+    # limpia por los rangos por rama (CVE-2026-114612 afecta p. ej.
+    # 1.102.0-1.102.1 y 1.103.0; advisories dic-2026 GHSA-6g5v/pr9m/
+    # w3rf/9wxp/p8hg afectan hasta 1.114.0). Primer suelo monótono
+    # que excluye todos los rangos afectados conocidos: 1.114.1.
+    "litellm>=1.114.1",
     "kuzu>=0.11.3",
     # Transitiva vía litellm (que sólo pide >=3.10,<4.0), fijada aquí como
     # SUELO DE SEGURIDAD: PYSEC-2026-3545/3546/3547. Sin este suelo, una
