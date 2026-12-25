@@ -213,6 +213,29 @@ class TestDNSFailClosed:
             result = bridge.check("https://host.example.com/path")
         assert not result.allowed, "OSError debe ser fail-closed, no fail-open"
 
+    def test_mixed_public_and_private_resolution_blocked(self) -> None:
+        """Resolución mixta pública+privada => bloqueado (ningún A/AAAA privado)."""
+        bridge = SSRFBridge(extra_allowed={"mixed.example.com"})
+        fake_addr = [
+            (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.2", 0)),
+        ]
+        with patch("socket.getaddrinfo", return_value=fake_addr):
+            result = bridge.check("https://mixed.example.com/path")
+        assert not result.allowed
+        assert "rebinding" in result.reason.lower()
+
+    def test_rebinding_second_resolution_private_blocked(self) -> None:
+        """DNS público en el primer check y privado en el segundo => bloqueado."""
+        bridge = SSRFBridge(extra_allowed={"rebind.example.com"})
+        public = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 0))]
+        private = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("10.0.0.5", 0))]
+        with patch("socket.getaddrinfo", side_effect=[public, private]):
+            first = bridge.check("https://rebind.example.com/path")
+            second = bridge.check("https://rebind.example.com/path")
+        assert first.allowed
+        assert not second.allowed
+
 
 class TestDNSPinnedIP:
     """La IP resuelta en check() se expone en BridgeDecision para evitar 2ª resolución."""

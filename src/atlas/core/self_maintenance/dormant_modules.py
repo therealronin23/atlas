@@ -27,6 +27,17 @@ Aquí los imports se resuelven con ``ast``: sólo cuentan nodos ``Import`` /
 - **``python -m atlas.x.y`` desde un hook/shell SÍ cuenta.** Es un caller de
   producción real e invisible a cualquier escaneo de imports — el caso de
   ``engineering/impacted_tests.py`` desde ``.githooks/pre-commit``.
+- **Alcanzabilidad, no sólo «0 importadores» (2026-12-18).** Contar
+  importadores tiene un punto ciego simétrico: un paquete que nadie importa
+  se auto-cablea en apariencia — su ``__init__`` re-exporta los submódulos y
+  los hermanos se importan entre sí, así que cada fichero tiene
+  «importadores» y el radar calla. Pasaba de verdad con ``acceptance/``
+  (6 submódulos, 1.467 líneas) y ``tools/browser_use/`` (2): cero callers
+  fuera del paquete, invisibles para el conteo. Ahora un módulo está vivo
+  sólo si es ALCANZABLE desde una raíz real (entrypoints ``cli``/``server``/
+  ``__main__``…, ``scripts/``, comandos ``-m`` en hooks/systemd/CI)
+  siguiendo imports y la semántica Python de paquetes (importar
+  ``atlas.x.y`` ejecuta los ``__init__`` de ``atlas`` y ``atlas.x``).
 
 Mismo principio que ``ecosystem_drift.py`` y ``component_wiring_drift.py``:
 determinista, barato, nunca LLM/red, la lógica vive aquí con TDD real y
@@ -222,13 +233,61 @@ def importers_by_module(
     return index
 
 
+def _reachable_files(repo_root: Path, package_dir: Path, src_root: Path) -> set[str]:
+    """Ficheros alcanzables desde raíces de producción reales.
+
+    Raíces: entrypoints de ``src/`` (``cli``, ``server``, ``__main__``…,
+    nunca ``__init__``: un paquete no se auto-arranca), todo ``scripts/``
+    (entrypoints operativos, incl. ``.service`` con ``python -m``) y los
+    ficheros de comandos (hooks/CI/Makefile). Desde ahí se sigue el grafo
+    de imports; importar ``atlas.x.y`` también alcanza los ``__init__`` de
+    cada paquete padre, que es lo que Python ejecuta de verdad."""
+    index = importers_by_module(repo_root)
+    edges: dict[str, set[str]] = {}
+    for target, importers in index.items():
+        for importer in importers:
+            edges.setdefault(importer, set()).add(target)
+
+    file_of_module = {
+        _module_name(path, src_root): str(path.relative_to(repo_root))
+        for path in _iter_files(package_dir, suffix=".py")
+    }
+
+    roots: set[str] = set()
+    for path in _iter_files(package_dir, suffix=".py"):
+        if path.stem in ENTRYPOINT_STEMS and path.stem != "__init__":
+            roots.add(str(path.relative_to(repo_root)))
+    for root_name in ("scripts", *COMMAND_SCAN_ROOTS):
+        for path in _iter_files(repo_root / root_name):
+            roots.add(str(path.relative_to(repo_root)))
+
+    reachable = set(roots)
+    stack = list(roots)
+    while stack:
+        current = stack.pop()
+        for target in edges.get(current, ()):
+            parts = target.split(".")
+            for i in range(1, len(parts) + 1):
+                prefix = ".".join(parts[:i])
+                for candidate in (prefix, f"{prefix}.__init__"):
+                    rel = file_of_module.get(candidate)
+                    if rel is not None and rel not in reachable:
+                        reachable.add(rel)
+                        stack.append(rel)
+    return reachable
+
+
 def dormant_modules(
     repo_root: Path,
     *,
     classified: dict[str, str] | None = None,
     package_root: str = "atlas",
 ) -> list[str]:
-    """Módulos de ``src/<package_root>/`` sin un solo caller de producción.
+    """Módulos de ``src/<package_root>/`` no alcanzables desde producción.
+
+    «No alcanzable» incluye el caso 0-importadores y el paquete que sólo se
+    importa a sí mismo (re-exports en su ``__init__`` + imports entre
+    hermanos sin ningún caller externo): testeado no es cableado.
 
     Devuelve rutas relativas al repo, ordenadas. Nunca lanza: si el árbol no
     existe, la respuesta honesta es una lista vacía, no un error."""
@@ -238,7 +297,7 @@ def dormant_modules(
         return []
 
     classified = classified or {}
-    index = importers_by_module(repo_root)
+    reachable = _reachable_files(repo_root, package_dir, src_root)
 
     dormant: list[str] = []
     for path in sorted(_iter_files(package_dir, suffix=".py")):
@@ -247,9 +306,6 @@ def dormant_modules(
         rel = str(path.relative_to(repo_root))
         if rel in classified:
             continue
-        module = _module_name(path, src_root)
-        # Un módulo que se importa a sí mismo sigue dormido: no es un caller.
-        callers = index.get(module, set()) - {rel}
-        if not callers:
+        if rel not in reachable:
             dormant.append(rel)
     return dormant
