@@ -538,7 +538,7 @@ requires-dist = [
     { name = "graphifyy", marker = "extra == 'knowledge-graph'", specifier = "==0.9.11" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
     { name = "kuzu", specifier = ">=0.11.3" },
-    { name = "litellm", specifier = ">=1.96.0" },
+    { name = "litellm", specifier = ">=1.114.1" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.28.1,<2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.9" },
     { name = "numpy", marker = "extra == 'voice'", specifier = ">=1.24" },
