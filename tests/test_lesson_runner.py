@@ -27,7 +27,7 @@ def _make_fake_run(before_rc: int, after_rc: int):
             return MagicMock(returncode=0, stderr=b"")
         if cmd[:3] == ["git", "worktree", "remove"]:
             return MagicMock(returncode=0)
-        if cmd[0] == "pytest":
+        if cmd[1:3] == ["-m", "pytest"]:
             call_count["pytest"] += 1
             rc = before_rc if call_count["pytest"] == 1 else after_rc
             return MagicMock(returncode=rc)
@@ -108,7 +108,7 @@ def test_cleanup_runs_on_pytest_failure():
             return MagicMock(returncode=0, stderr=b"")
         if cmd[:3] == ["git", "worktree", "remove"]:
             return MagicMock(returncode=0)
-        if cmd[0] == "pytest":
+        if cmd[1:3] == ["-m", "pytest"]:
             raise Exception("pytest exploded")
         return MagicMock(returncode=0)
 
@@ -124,3 +124,25 @@ def test_cleanup_runs_on_pytest_failure():
         if c.args and c.args[0][:3] == ["git", "worktree", "remove"]
     ]
     assert len(remove_calls) >= 1, "git worktree remove debe llamarse al limpiar"
+
+
+# ---------------------------------------------------------------------------
+# test 6 — ruta jaula: run_command monta worktree + runtime del intérprete
+# (regresión 2026-12-26: jail.run sin montar nada devolvía rc!=0 siempre)
+# ---------------------------------------------------------------------------
+
+def test_jail_path_uses_run_command_with_worktree_and_runtime(tmp_path):
+    from pathlib import Path
+
+    runner = LessonRunner(repo_root=tmp_path)
+    jail = MagicMock()
+    jail.run_command.return_value = MagicMock(returncode=0)
+    with patch("atlas.core.lesson_runner.BwrapJail.is_available", return_value=True), \
+         patch("atlas.core.lesson_runner.BwrapJail", return_value=jail):
+        rc = runner._run_pytest("tests/test_foo.py", str(tmp_path))
+    assert rc == 0
+    args, kwargs = jail.run_command.call_args
+    assert args[0][1:3] == ["-m", "pytest"]
+    assert kwargs["working_dir"] == Path(tmp_path)
+    assert kwargs["working_dir_writable"] is False
+    assert str(tmp_path / "src") in kwargs["extra_env"]["PYTHONPATH"]

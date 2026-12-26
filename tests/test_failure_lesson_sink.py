@@ -45,31 +45,37 @@ def _lesson(
 
 
 class TestFailureLessonSink:
+    """F02: el sink registra observaciones separadas, nunca lecciones PASS."""
+
     def test_same_intent_and_reason_bumps_occurrence_count(self, store: LessonStore) -> None:
         sink = FailureLessonSink(store=store)
         first = sink.record(intent="aplicar patch X", reason="rompe la suite combinada (pytest_exit=1)")
         second = sink.record(intent="aplicar patch X", reason="rompe la suite combinada (pytest_exit=1)")
+        assert first["dedup_key"] == second["dedup_key"]
+        assert second["occurrence_count"] == 2
+        assert store.all() == []  # nada promovido al corpus elegible
+        assert len(store.observations()) == 1
 
-        assert first.id == second.id
-        assert second.occurrence_count == 2
-        assert len(store.all()) == 1
-
-    def test_same_intent_different_reason_creates_separate_lesson(self, store: LessonStore) -> None:
+    def test_same_intent_different_reason_separate_observation(self, store: LessonStore) -> None:
         sink = FailureLessonSink(store=store)
-        first = sink.record(intent="aplicar patch X", reason="rompe la suite combinada (pytest_exit=1)")
-        second = sink.record(intent="aplicar patch X", reason="timeout en worktree")
+        sink.record(intent="aplicar patch X", reason="rompe la suite combinada (pytest_exit=1)")
+        sink.record(intent="aplicar patch X", reason="timeout en worktree")
+        assert len(store.observations()) == 2
+        assert store.all() == []
 
-        assert first.id != second.id
-        assert len(store.all()) == 2
-
-    def test_dedup_key_is_deterministic(self, store: LessonStore) -> None:
+    def test_empty_intent_unknown_reason_not_promoted_and_evidence_kept(
+        self, store: LessonStore, tmp_path: Path
+    ) -> None:
         sink = FailureLessonSink(store=store)
-        first = sink.record(intent="aplicar patch Y", reason="motivo Z")
-        second = sink.record(intent="aplicar patch Y", reason="motivo Z")
-        # Determinismo verificado indirectamente: misma intent+reason siempre
-        # colapsa en la MISMA lección (mismo id), nunca en una distinta.
-        assert first.id == second.id
-        assert "dedup:" in "".join(second.tags)
+        sink.record(intent="", reason="unknown", evidence={"probe": 1})
+        obs = sink.record(intent="", reason="unknown", evidence={"probe": 2})
+        assert obs["occurrence_count"] == 2
+        assert [e["evidence"] for e in obs["evidence"]] == [{"probe": 1}, {"probe": 2}]
+        assert store.all() == []
+        # Persistente tras reinicio: nueva instancia sobre el mismo path.
+        reopened = LessonStore(tmp_path / "lessons")
+        assert reopened.observations()[0]["occurrence_count"] == 2
+        assert reopened.all() == []
 
 
 class TestLessonRecallerMultiStore:
