@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from atlas.core.lesson_store import Lesson, LessonPromoter, LessonStore, ProveItResult
-from atlas.security.bwrap_jail import BwrapJail, BwrapUnavailableError
+from atlas.security.bwrap_jail import (
+    BwrapJail,
+    BwrapUnavailableError,
+    interpreter_runtime_paths,
+    minimal_mounts,
+)
 
 __all__ = ["LessonRunner", "WorktreeError", "run_and_promote", "promote_if_fixed"]
 
@@ -48,25 +55,66 @@ class LessonRunner:
         )
 
     def _run_pytest(self, test_path: str, wt_path: str) -> int:
-        """Corre pytest; devuelve returncode."""
+        """Corre pytest; devuelve returncode.
+
+        La ruta jaula usa ``run_command`` montando el worktree como
+        directorio de trabajo y el runtime del intérprete actual en
+        solo lectura. La versión anterior ejecutaba un script suelto
+        con ``jail.run``: ni el worktree ni el venv existían dentro
+        del jail, así que pytest devolvía rc!=0 siempre y todo
+        ``before`` parecía rojo (defecto medido 2026-12-26).
+        """
         if BwrapJail.is_available():
-            script = (
-                "import subprocess, sys\n"
-                f"r = subprocess.run(['pytest', {test_path!r}, '-x', '-q'], cwd={wt_path!r})\n"
-                "sys.exit(r.returncode)\n"
-            )
             try:
-                jail = BwrapJail(python_bin="python3")
-                bwrap_result = jail.run(script, timeout_s=self._timeout_s, extra_env={})
-                return bwrap_result.returncode
+                jail = BwrapJail()
             except BwrapUnavailableError:
                 pass  # fallback a subprocess directo
+            else:
+                wt = Path(wt_path)
+                runtime = minimal_mounts(
+                    path
+                    for path in interpreter_runtime_paths(sys.executable)
+                    if Path("/usr") not in path.resolve().parents
+                    and path.resolve() != Path("/usr")
+                    and wt.resolve() not in path.resolve().parents
+                    and path.resolve() != wt.resolve()
+                )
+                import_paths = [str(wt / "src")]
+                import_paths.extend(
+                    str(path)
+                    for path in runtime
+                    if "site-packages" in path.parts
+                    or "dist-packages" in path.parts
+                )
+                result = jail.run_command(
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        test_path,
+                        "-x",
+                        "-q",
+                        "-p",
+                        "no:cacheprovider",
+                    ],
+                    working_dir=wt,
+                    working_dir_writable=False,
+                    read_only_paths=runtime,
+                    timeout_s=self._timeout_s,
+                    extra_env={
+                        "PYTHONPATH": os.pathsep.join(import_paths),
+                        "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_CONFIG_GLOBAL": "/dev/null",
+                        "GIT_TERMINAL_PROMPT": "0",
+                    },
+                )
+                return result.returncode
 
-        result = subprocess.run(
-            ["pytest", test_path, "-x", "-q"],
+        fallback = subprocess.run(
+            [sys.executable, "-m", "pytest", test_path, "-x", "-q"],
             cwd=wt_path,
         )
-        return result.returncode
+        return fallback.returncode
 
     # ------------------------------------------------------------------
     # public API
@@ -91,8 +139,12 @@ class LessonRunner:
         return ProveItResult(
             test_path=test_path,
             fix_commit=fix_commit,
-            failed_before=rc_before != 0,
+            # F01: solo rc==1 (tests recogidos y fallando) prueba rojo-antes.
+            # rc 2/3/4/5 (colección/uso/interno/sin tests) no demuestran nada.
+            failed_before=rc_before == 1,
             passes_after=rc_after == 0,
+            rc_before=rc_before,
+            rc_after=rc_after,
         )
 
     def run_and_promote(
