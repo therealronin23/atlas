@@ -1,8 +1,10 @@
 """
 Pieza reutilizable: conecta fallos recurrentes del pipeline de autoauditoría
 a LessonStore.record_recurring (ver src/atlas/core/lesson_store.py). Un mismo
-fallo (misma intención + mismo motivo) no debe generar un archivo de lección
-nuevo cada vez que se repite — solo debe subir su occurrence_count.
+fallo (misma intención + mismo motivo) no genera lección: queda como
+observación separada del corpus elegible (F02) y solo sube su
+occurrence_count conservando la evidencia. Promover a Lesson exige
+prueba (prove-it o corroboración externa real), no repetición.
 
 Ejemplo real del gap que esto cierra (Cónclave, 3ra ronda): el bug de los
 YAML se repitió 38 veces y habría generado 38 lecciones casi idénticas sin
@@ -24,13 +26,11 @@ from typing import Any
 
 
 class FailureLessonSink:
-    """Registra un fallo recurrente del pipeline de autoauditoría como
-    lección con contador de ocurrencias (LessonStore.record_recurring), en
-    vez de un archivo nuevo por cada repetición del MISMO fallo. La clave de
-    deduplicación es un hash corto y determinista de (intent, reason) —
-    misma intención + mismo motivo de fallo = la MISMA lección, cuenta sube.
-    Distinta intención o distinto motivo = lección nueva (son fallos
-    distintos, no deben mezclarse)."""
+    """Registra un fallo recurrente como observación con contador
+    (LessonStore.record_recurring), separada del corpus de lecciones.
+    La clave de deduplicación es un hash corto y determinista de
+    (intent, reason): misma intención + mismo motivo = misma observación,
+    cuenta sube; distinta = observación nueva."""
 
     def __init__(self, *, store: Any) -> None:
         self._store = store

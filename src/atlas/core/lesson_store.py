@@ -57,6 +57,10 @@ class ProveItResult:
     fix_commit: str
     failed_before: bool  # falló contra fix_commit^ (prueba que caza el fallo)
     passes_after: bool   # pasa contra fix_commit (prueba que el fix funciona)
+    # Códigos pytest crudos (F01): failed_before solo es válido con rc==1;
+    # rc 2/3/4/5 son errores de colección/uso/interno/sin-tests, no rojo.
+    rc_before: int | None = None
+    rc_after: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,10 +127,13 @@ class LessonVerifier:
     capturados, para mantenerse testeable sin red ni subprocesos."""
 
     def verify_internal(self, prove_it: ProveItResult) -> Evidence:
-        passed = prove_it.failed_before and prove_it.passes_after
+        # Defensa en profundidad F01: un failed_before construido a mano con
+        # rc_before conocido y != 1 no prueba rojo-antes, aunque el bool diga sí.
+        rojo_valido = prove_it.failed_before and prove_it.rc_before in (None, 1)
+        passed = rojo_valido and prove_it.passes_after
         if passed:
             detail = f"rojo en {prove_it.fix_commit}^, verde en {prove_it.fix_commit}"
-        elif not prove_it.failed_before:
+        elif not rojo_valido:
             detail = "el test NO falla contra el código previo: no demuestra que cace el fallo"
         else:
             detail = "el test NO pasa contra el código actual: el fix no está probado"
@@ -235,46 +242,70 @@ class LessonStore:
         evidence: dict[str, Any],
         source_refs: tuple[str, ...] = (),
         tags: tuple[str, ...] = (),
-    ) -> Lesson | None:
-        """Fallos recurrentes: si ya existe una lección con el tag
-        'dedup:<dedup_key>', incrementa su occurrence_count y actualiza
-        last_seen_at en el MISMO archivo (no crea uno nuevo). Si no existe,
-        la crea vía LessonPromoter.ingest_external con corroborated=True —
-        el dedup_key viene de un evento real detectado por el propio sistema
-        (no de una fuente externa sin verificar), así que el gate fail-closed
-        de ingest_external siempre se satisface aquí.
+    ) -> dict[str, Any]:
+        """Observación recurrente, NO lección (F02).
 
-        `evidence` se acepta por firma/documentación del caso de uso (qué
-        disparó este fallo recurrente) pero NO se reenvía a ingest_external:
-        esa función no toma un dict de evidencia externo, construye su propio
-        Evidence vía LessonVerifier.verify_external(corroborated=...). El
-        detalle bruto de `evidence` queda fuera del objeto Lesson persistido;
-        si en el futuro hace falta conservarlo, debe ir dentro de
-        `avoid_pattern`/`detection_heuristic` o como source_ref adicional."""
-        dedup_tag = f"dedup:{dedup_key}"
-        existing = self.search_by_tag(dedup_tag)
-        if existing:
-            latest = max(existing, key=lambda lesson: lesson.created_at)
-            updated = replace(
-                latest,
-                occurrence_count=latest.occurrence_count + 1,
-                last_seen_at=datetime.now(timezone.utc).isoformat(),
-            )
-            file = self._path / f"{updated.id}.json"
-            file.write_text(
-                json.dumps(updated.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8"
-            )
-            return updated
+        Un fallo observado por el propio sistema no es prueba causal ni
+        corroboración externa: promoverlo a Lesson PASS external_source
+        (comportamiento anterior) metía reportes sin verificar —incluso
+        intent vacío / reason unknown— en el corpus elegible para recall.
+        Ahora la observación vive separada en ``_observations/`` (fuera de
+        ``all()``/recall), conservando clave, contador, primera/última vez
+        y la evidencia adjunta de cada ocurrencia, persistente tras
+        reinicio. Las lecciones legadas con tag ``dedup:<key>`` no se
+        tocan ni se borran; simplemente dejan de recibir incrementos.
+        Promover a Lesson exige la vía con prueba: prove-it interno
+        (promote_failure) o corroboración externa real (ingest_external).
+        """
+        obs_dir = self._path / "_observations"
+        obs_dir.mkdir(parents=True, exist_ok=True)
+        safe_key = "".join(c if c.isalnum() or c in "-_" else "_" for c in dedup_key)
+        file = obs_dir / f"{safe_key}.json"
+        now = datetime.now(timezone.utc).isoformat()
+        obs: dict[str, Any] | None
+        if file.is_file():
+            try:
+                loaded = json.loads(file.read_text(encoding="utf-8"))
+                obs = loaded if isinstance(loaded, dict) else None
+            except Exception:  # noqa: BLE001 — corrupto: se conserva aparte, no se pierde
+                file.replace(obs_dir / f"{safe_key}.corrupt-{now.replace(':', '')}.json")
+                obs = None
+        else:
+            obs = None
+        if obs is None:
+            obs = {
+                "dedup_key": dedup_key,
+                "title": title,
+                "detection_heuristic": detection_heuristic,
+                "avoid_pattern": avoid_pattern,
+                "source_refs": list(source_refs),
+                "tags": list(tags),
+                "occurrence_count": 0,
+                "first_seen_at": now,
+                "last_seen_at": now,
+                "evidence": [],
+                "promoted": False,
+            }
+        obs["occurrence_count"] = int(obs.get("occurrence_count", 0)) + 1
+        obs["last_seen_at"] = now
+        obs.setdefault("evidence", []).append({"seen_at": now, "evidence": evidence})
+        file.write_text(json.dumps(obs, indent=2, ensure_ascii=False), encoding="utf-8")
+        return obs
 
-        promoter = LessonPromoter(self)
-        return promoter.ingest_external(
-            title=title,
-            detection_heuristic=detection_heuristic,
-            avoid_pattern=avoid_pattern,
-            source_refs=source_refs,
-            corroborated=True,
-            tags=(*tags, dedup_tag),
-        )
+    def observations(self) -> list[dict[str, Any]]:
+        """Observaciones recurrentes separadas del corpus de lecciones."""
+        obs_dir = self._path / "_observations"
+        if not obs_dir.is_dir():
+            return []
+        out: list[dict[str, Any]] = []
+        for f in sorted(obs_dir.glob("*.json")):
+            if ".corrupt-" in f.name:
+                continue
+            try:
+                out.append(json.loads(f.read_text(encoding="utf-8")))
+            except Exception:  # noqa: BLE001
+                logger.warning("observación corrupta descartada en %s", f, exc_info=True)
+        return out
 
     def record_recall(self, lesson_id: str) -> Lesson | None:
         """Registra un recall REAL (match, no cada consulta): incrementa

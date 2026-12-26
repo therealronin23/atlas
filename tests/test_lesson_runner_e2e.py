@@ -33,7 +33,7 @@ def _make_fake_run(before_rc: int, after_rc: int):
             return MagicMock(returncode=0, stderr=b"")
         if cmd[:3] == ["git", "worktree", "remove"]:
             return MagicMock(returncode=0)
-        if cmd[0] == "pytest":
+        if cmd[1:3] == ["-m", "pytest"]:
             call_count["pytest"] += 1
             rc = before_rc if call_count["pytest"] == 1 else after_rc
             return MagicMock(returncode=rc)

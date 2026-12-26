@@ -53,6 +53,21 @@ class TestLessonVerifier:
         assert ev.verdict is Verdict.FAIL
         assert "NO pasa" in ev.reason
 
+    def test_f01_rc_before_not_1_is_not_red(self) -> None:
+        # F01: rc 2 (colección) / 5 (sin tests) con failed_before=True a mano
+        # no prueban rojo-antes; solo rc==1 lo prueba.
+        for rc in (2, 3, 4, 5):
+            prove = ProveItResult(
+                test_path="tests/test_x.py", fix_commit="abc1234",
+                failed_before=True, passes_after=True, rc_before=rc, rc_after=0,
+            )
+            assert LessonVerifier().verify_internal(prove).verdict is Verdict.FAIL, rc
+        prove = ProveItResult(
+            test_path="tests/test_x.py", fix_commit="abc1234",
+            failed_before=True, passes_after=True, rc_before=1, rc_after=0,
+        )
+        assert LessonVerifier().verify_internal(prove).verdict is Verdict.PASS
+
     def test_external_pass_requires_corroboration(self) -> None:
         assert LessonVerifier().verify_external(corroborated=True).verdict is Verdict.PASS
 
@@ -263,50 +278,50 @@ class TestPromoteFailureClosesErrorRegistryLoop:
 
 
 class TestRecordRecurring:
-    """record_recurring: fallos que se repiten suben occurrence_count en la
-    MISMA lección (buscada por tag dedup:<key>) en vez de crear un archivo
-    nuevo por cada repetición — el gap que señaló el Cónclave (38 archivos
-    casi idénticos para el mismo bug de YAML)."""
+    """F02: record_recurring guarda observaciones separadas del corpus
+    elegible; no crea Lesson PASS ni toca lecciones legadas."""
 
-    def _record_via_store(self, store: LessonStore, *, dedup_key: str) -> Lesson:
+    def _record_via_store(self, store: LessonStore, *, dedup_key: str) -> dict:
         return store.record_recurring(
             dedup_key=dedup_key,
             title="Fallo recurrente: rompe suite combinada",
             detection_heuristic="mismo intent+motivo ya visto",
             avoid_pattern="proposal X — motivo: rompe la suite combinada",
-            evidence={},
+            evidence={"pytest_exit": 1},
             tags=(),
         )
 
-    def test_first_occurrence_creates_lesson_with_count_1(self, store: LessonStore) -> None:
-        lesson = self._record_via_store(store, dedup_key="k1")
-        assert lesson.occurrence_count == 1
-        assert f"dedup:k1" in lesson.tags
-        assert len(store.all()) == 1
+    def test_first_occurrence_is_observation_not_lesson(self, store: LessonStore) -> None:
+        obs = self._record_via_store(store, dedup_key="k1")
+        assert obs["occurrence_count"] == 1
+        assert obs["dedup_key"] == "k1"
+        assert obs["evidence"][0]["evidence"] == {"pytest_exit": 1}
+        assert store.all() == []
 
-    def test_second_occurrence_reuses_same_file_and_bumps_count(self, store: LessonStore) -> None:
-        first = self._record_via_store(store, dedup_key="k1")
+    def test_second_occurrence_bumps_count_same_observation(self, store: LessonStore) -> None:
+        self._record_via_store(store, dedup_key="k1")
         second = self._record_via_store(store, dedup_key="k1")
-        assert second.id == first.id
-        assert second.occurrence_count == 2
-        assert second.last_seen_at != ""
-        # Sigue habiendo solo UNA lección con este dedup tag, no un archivo nuevo
-        matches = store.search_by_tag("dedup:k1")
-        assert len(matches) == 1
-        assert matches[0].occurrence_count == 2
+        assert second["occurrence_count"] == 2
+        assert second["last_seen_at"] != ""
+        assert len(store.observations()) == 1
+        assert store.all() == []
 
-    def test_third_occurrence_bumps_count_to_3(self, store: LessonStore) -> None:
-        self._record_via_store(store, dedup_key="k1")
-        self._record_via_store(store, dedup_key="k1")
-        third = self._record_via_store(store, dedup_key="k1")
-        assert third.occurrence_count == 3
-        assert len(store.search_by_tag("dedup:k1")) == 1
-
-    def test_distinct_dedup_key_creates_separate_lesson(self, store: LessonStore) -> None:
+    def test_distinct_dedup_key_separate_observation(self, store: LessonStore) -> None:
         self._record_via_store(store, dedup_key="k1")
         other = self._record_via_store(store, dedup_key="k2")
-        assert other.occurrence_count == 1
-        assert len(store.all()) == 2
+        assert other["occurrence_count"] == 1
+        assert len(store.observations()) == 2
+
+    def test_legacy_lesson_untouched(self, store: LessonStore) -> None:
+        legacy = Lesson(
+            id="legacy-1", title="t", provenance=LessonProvenance.EXTERNAL_SOURCE,
+            detection_heuristic="h", avoid_pattern="p",
+            evidence={"verdict": "pass"}, tags=("dedup:k1",), occurrence_count=7,
+        )
+        store.add(legacy)
+        self._record_via_store(store, dedup_key="k1")
+        kept = store.get("legacy-1")
+        assert kept is not None and kept.occurrence_count == 7  # ni borrada ni incrementada
 
     def test_from_dict_defaults_for_lessons_saved_before_this_change(self) -> None:
         old_json = {
@@ -316,7 +331,6 @@ class TestRecordRecurring:
             "detection_heuristic": "h",
             "avoid_pattern": "p",
             "evidence": {"verdict": "pass"},
-            # sin occurrence_count ni last_seen_at — lección pre-existente
         }
         lesson = Lesson.from_dict(old_json)
         assert lesson.occurrence_count == 1
