@@ -452,20 +452,31 @@ class SynthesisRecorder(Protocol):
 
 
 class LessonSynthesisRecorder:
-    """SynthesisRecorder que persiste en LessonStore via LessonPromoter."""
+    """SynthesisRecorder que persiste la síntesis como OBSERVACIÓN.
+
+    F02 residual: el veredicto del cónclave es juicio interno, no
+    corroboración externa; afirmar corroborated=True lo metía en el
+    corpus como Lesson EXTERNAL_SOURCE PASS sin fuente autoritativa.
+    Ahora vive en _observations/ (fuera de all()/recall), igual que los
+    fallos recurrentes sin prueba. Promoverla a Lesson exige la vía con
+    prueba: prove-it interno o corroboración externa real con fuentes.
+    """
 
     def __init__(self, store: Any) -> None:
         self._store = store
 
     def record(self, text: str) -> None:
-        from atlas.core.lesson_store import LessonPromoter
-        LessonPromoter(self._store).ingest_external(
+        import hashlib
+
+        dedup_key = "conclave-" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+        self._store.record_recurring(
+            dedup_key=dedup_key,
             title=text[:80],
             detection_heuristic="Síntesis Cónclave",
             avoid_pattern=text,
+            evidence={"verdict": "unknown", "reason": "Veredicto trío sin corroboración externa"},
             source_refs=("conclave:deliberation",),
-            corroborated=True,
-            reason="Veredicto trío",
+            tags=("conclave",),
         )
 
 

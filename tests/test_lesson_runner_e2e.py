@@ -131,6 +131,8 @@ def test_promote_if_fixed_idempotent(tmp_path, monkeypatch):
         fix_commit="abc",
         failed_before=True,
         passes_after=True,
+        rc_before=1,
+        rc_after=0,
     )
     monkeypatch.setattr(LessonRunner, "run", lambda self, test_path, fix_commit: fake_result)
 

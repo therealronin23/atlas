@@ -65,6 +65,8 @@ def _prove_it() -> Lesson:
         fix_commit="abc1234",
         failed_before=True,
         passes_after=True,
+        rc_before=1,
+        rc_after=0,
     )
     ev = LessonVerifier().verify_internal(result).to_dict()
     return Lesson(

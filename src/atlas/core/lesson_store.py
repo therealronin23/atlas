@@ -127,10 +127,14 @@ class LessonVerifier:
     capturados, para mantenerse testeable sin red ni subprocesos."""
 
     def verify_internal(self, prove_it: ProveItResult) -> Evidence:
-        # Defensa en profundidad F01: un failed_before construido a mano con
-        # rc_before conocido y != 1 no prueba rojo-antes, aunque el bool diga sí.
-        rojo_valido = prove_it.failed_before and prove_it.rc_before in (None, 1)
-        passed = rojo_valido and prove_it.passes_after
+        # F01 residual: los booleanos sin recibo causal no prueban nada.
+        # Rojo-antes exige rc_before == 1 (tests recogidos y fallando; rc
+        # 2/3/4/5 son colección/uso/interno/sin-tests y None es ausencia de
+        # recibo) y verde-ahora exige rc_after == 0. Un ProveItResult
+        # construido a mano sin códigos, o con rc_after != 0, no pasa.
+        rojo_valido = prove_it.failed_before and prove_it.rc_before == 1
+        verde_valido = prove_it.passes_after and prove_it.rc_after == 0
+        passed = rojo_valido and verde_valido
         if passed:
             detail = f"rojo en {prove_it.fix_commit}^, verde en {prove_it.fix_commit}"
         elif not rojo_valido:
@@ -151,19 +155,36 @@ class LessonVerifier:
             reason="" if passed else detail,
         )
 
-    def verify_external(self, *, corroborated: bool, reason: str = "") -> Evidence:
+    def verify_external(
+        self,
+        *,
+        corroborated: bool,
+        reason: str = "",
+        source_refs: tuple[str, ...] = (),
+    ) -> Evidence:
+        # F02 residual: afirmar corroboración sin nombrar ninguna fuente no
+        # corrobora nada. Fail-closed: PASS exige corroborated y al menos
+        # una source_ref no vacía que la respalde.
+        tiene_fuentes = any(ref.strip() for ref in source_refs)
+        passed = corroborated and tiene_fuentes
+        if passed:
+            fail_reason = ""
+        elif corroborated and not tiene_fuentes:
+            fail_reason = "corroboración afirmada sin fuentes: sin source_refs no hay PASS"
+        else:
+            fail_reason = reason or "sin fuente autoritativa que corrobore"
         check = Check(
             name="corroboration",
-            passed=corroborated,
-            detail=reason,
+            passed=passed,
+            detail=reason if passed else fail_reason,
             cost=CostTier.STATIC,
         )
         return Evidence(
-            verdict=Verdict.PASS if corroborated else Verdict.FAIL,
+            verdict=Verdict.PASS if passed else Verdict.FAIL,
             checks=(check,),
             total_cost=CostTier.STATIC,
             verifier_ids=("lesson.corroboration",),
-            reason="" if corroborated else (reason or "sin fuente autoritativa que corrobore"),
+            reason=fail_reason,
         )
 
 
@@ -465,7 +486,9 @@ class LessonPromoter:
     ) -> Lesson | None:
         """Ingesta una lección de fuente externa (paper/foro/release). Sin
         corroboración del gate fail-closed, devuelve None."""
-        evidence = self._verifier.verify_external(corroborated=corroborated, reason=reason)
+        evidence = self._verifier.verify_external(
+            corroborated=corroborated, reason=reason, source_refs=source_refs
+        )
         if evidence.verdict is not Verdict.PASS:
             return None
         lesson = Lesson(
