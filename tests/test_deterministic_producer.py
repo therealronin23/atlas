@@ -126,6 +126,8 @@ def _pass_evidence() -> dict:
         fix_commit="abc123",
         failed_before=True,
         passes_after=True,
+        rc_before=1,
+        rc_after=0,
     )
     ev = LessonVerifier().verify_internal(prove_it)
     return ev.to_dict()

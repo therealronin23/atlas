@@ -35,6 +35,8 @@ def _prove_it(failed_before: bool = True, passes_after: bool = True) -> ProveItR
         fix_commit="abc1234",
         failed_before=failed_before,
         passes_after=passes_after,
+        rc_before=1 if failed_before else 0,
+        rc_after=0 if passes_after else 1,
     )
 
 
@@ -69,12 +71,39 @@ class TestLessonVerifier:
         assert LessonVerifier().verify_internal(prove).verdict is Verdict.PASS
 
     def test_external_pass_requires_corroboration(self) -> None:
-        assert LessonVerifier().verify_external(corroborated=True).verdict is Verdict.PASS
+        assert LessonVerifier().verify_external(corroborated=True, source_refs=("https://example.org/advisory",)).verdict is Verdict.PASS
 
     def test_external_fail_without_corroboration(self) -> None:
         ev = LessonVerifier().verify_external(corroborated=False, reason="solo foros")
         assert ev.verdict is Verdict.FAIL
         assert "solo foros" in ev.reason
+
+    def test_f01_sin_recibo_causal_no_pasa(self) -> None:
+        # Residual F01 tras PR #55: booleanos sin códigos rc no prueban
+        # rojo-antes/verde-ahora, y rc_after se ignoraba.
+        sin_rc = ProveItResult(
+            test_path="tests/test_x.py", fix_commit="abc1234",
+            failed_before=True, passes_after=True,
+        )
+        assert LessonVerifier().verify_internal(sin_rc).verdict is Verdict.FAIL
+        sin_rc_after = ProveItResult(
+            test_path="tests/test_x.py", fix_commit="abc1234",
+            failed_before=True, passes_after=True, rc_before=1,
+        )
+        assert LessonVerifier().verify_internal(sin_rc_after).verdict is Verdict.FAIL
+        rc_after_rojo = ProveItResult(
+            test_path="tests/test_x.py", fix_commit="abc1234",
+            failed_before=True, passes_after=True, rc_before=1, rc_after=1,
+        )
+        assert LessonVerifier().verify_internal(rc_after_rojo).verdict is Verdict.FAIL
+
+    def test_f02_corroboracion_sin_fuentes_no_pasa(self) -> None:
+        # Residual F02 tras PR #55: corroborated=True sin source_refs
+        # creaba Lesson EXTERNAL_SOURCE PASS en corpus.
+        ev = LessonVerifier().verify_external(corroborated=True, source_refs=())
+        assert ev.verdict is Verdict.FAIL
+        ev_vacia = LessonVerifier().verify_external(corroborated=True, source_refs=("", "  "))
+        assert ev_vacia.verdict is Verdict.FAIL
 
 
 class TestLessonStoreEntryLaw:
@@ -124,7 +153,7 @@ class TestLessonStoreEntryLaw:
 class TestLessonStoreQueries:
     def _seed(self, store: LessonStore) -> None:
         ev = LessonVerifier().verify_internal(_prove_it()).to_dict()
-        ev_ext = LessonVerifier().verify_external(corroborated=True).to_dict()
+        ev_ext = LessonVerifier().verify_external(corroborated=True, source_refs=("https://example.org/advisory",)).to_dict()
         store.add(Lesson(id="a", title="A", provenance=LessonProvenance.INTERNAL_FAILURE,
                          detection_heuristic="h", avoid_pattern="p", evidence=ev, tags=("merkle",)))
         store.add(Lesson(id="b", title="B", provenance=LessonProvenance.EXTERNAL_SOURCE,
@@ -199,6 +228,16 @@ class TestLessonPromoter:
         )
         assert rejected is None
         assert len(store.all()) == 1  # solo la corroborada
+
+        sin_fuentes = promoter.ingest_external(
+            title="corroborada sin fuentes",
+            detection_heuristic="h",
+            avoid_pattern="p",
+            source_refs=(),
+            corroborated=True,
+        )
+        assert sin_fuentes is None
+        assert len(store.all()) == 1  # sigue solo la corroborada con fuentes
 
 
 class TestPromoteFailureClosesErrorRegistryLoop:
@@ -341,7 +380,7 @@ class TestMerkleLogging:
     def test_add_logs_to_merkle(self, tmp_path: Path) -> None:
         merkle = MerkleLogger(tmp_path / "merkle")
         store = LessonStore(tmp_path / "lessons", merkle=merkle)
-        ev = LessonVerifier().verify_external(corroborated=True).to_dict()
+        ev = LessonVerifier().verify_external(corroborated=True, source_refs=("https://example.org/advisory",)).to_dict()
         store.add(Lesson(id="m", title="t", provenance=LessonProvenance.EXTERNAL_SOURCE,
                          detection_heuristic="h", avoid_pattern="p", evidence=ev))
         actions = [r.to_dict()["action"] for r in merkle.tail(5)]

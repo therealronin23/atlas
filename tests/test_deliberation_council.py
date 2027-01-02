@@ -221,9 +221,12 @@ def test_synthesis_persists_to_lesson_store(tmp_path):
     recorder = LessonSynthesisRecorder(store)
     ev = Evidence(verdict=Verdict.FAIL, reason="eval() es inseguro")
     record_synthesis(recorder, "usar eval() para parsear config", ev)
-    lessons = store.all()
-    assert len(lessons) == 1
-    assert "FAIL" in lessons[0].avoid_pattern
+    # F02 residual: el veredicto del cónclave no es corroboración externa;
+    # la síntesis vive como observación, no como Lesson PASS en corpus.
+    assert store.all() == []
+    observations = store.observations()
+    assert len(observations) == 1
+    assert "FAIL" in observations[0]["avoid_pattern"]
 
 
 # ---------------------------------------------------------------------------
